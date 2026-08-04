@@ -1,0 +1,202 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================== 厨房用品 ====================
+model Kitchenware {
+  id                 String   @id @default(cuid())
+  name               String
+  category           String   // 锅/碗/刀具/砧板/电器/其他
+  description        String?
+  usageInstructions  String?  @map("usage_instructions")
+  remainingQuantity  Int      @default(1) @map("remaining_quantity")
+  unit               String   @default("个") // 个/把/台/套
+  imageUrl           String?  @map("image_url")
+  notes              String?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("kitchenware")
+}
+
+// ==================== 调料 ====================
+model Seasoning {
+  id                  String   @id @default(cuid())
+  name                String
+  icon                String   @default("🧂") // emoji
+  category            String   // 酱油/醋/辣椒/香料/酱料/油/其他
+  functionDescription String?  @map("function_description")
+  source              String?  // 来源
+  brand               String?  // 品牌
+  spicinessLevel      Int?     @map("spiciness_level") // 1-5 辣度
+  remainingQuantity   Int      @default(1) @map("remaining_quantity")
+  unit                String   @default("瓶") // 瓶/袋/罐/g/ml
+  notes               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  recipeSeasonings RecipeSeasoning[]
+
+  @@map("seasonings")
+}
+
+// ==================== 调料组合 ====================
+model SeasoningCombo {
+  id           String   @id @default(cuid())
+  name         String
+  category     String   // 酸辣/红烧/凉拌/清炒/煲汤/卤味/咖喱/烧烤/糖醋/鱼香
+  description  String?
+  seasoningIds String   @map("seasoning_ids") // JSON array of seasoning IDs
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("seasoning_combos")
+}
+
+// ==================== 食材 ====================
+model Ingredient {
+  id                  String   @id @default(cuid())
+  name                String
+  category            String   // 蔬菜/肉类/海鲜/豆制品/蛋奶/主食/干货/水果
+  preparationMethods  String?  @map("preparation_methods") // JSON: ["清洗", "切片"...]
+  storageInfo         String?  @map("storage_info")
+  defaultUnit         String   @default("个") @map("default_unit") // 个/g/ml/根/把/颗
+  notes               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  recipeIngredients RecipeIngredient[]
+
+  @@map("ingredients")
+}
+
+// ==================== 菜谱 ====================
+model Recipe {
+  id               String   @id @default(cuid())
+  name             String
+  category         String   // 红烧/凉拌/汤羹/清炒/蒸/炖/煎炸/主食/甜品
+  description      String?
+  difficulty       Int      @default(3) // 1-5
+  totalTimeMinutes Int      @default(30) @map("total_time_minutes")
+  servings         Int      @default(2)
+  imageUrl         String?  @map("image_url")
+  isFavorite       Boolean  @default(false) @map("is_favorite")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  ingredients RecipeIngredient[]
+  steps       RecipeStep[]
+  seasonings  RecipeSeasoning[]
+  feedbacks   Feedback[]
+
+  @@map("recipes")
+}
+
+// ==================== 菜谱-食材关联 ====================
+model RecipeIngredient {
+  id           String @id @default(cuid())
+  recipeId     String @map("recipe_id")
+  ingredientId String @map("ingredient_id")
+  quantity     Float  @default(0)
+  unit         String @default("个")
+  notes        String? // 如"切丝"、"切段"
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@map("recipe_ingredients")
+}
+
+// ==================== 菜谱步骤 ====================
+model RecipeStep {
+  id              String  @id @default(cuid())
+  recipeId        String  @map("recipe_id")
+  stepOrder       Int     @map("step_order")
+  description     String
+  durationMinutes Int?    @map("duration_minutes")
+  tips            String?
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@map("recipe_steps")
+}
+
+// ==================== 菜谱-调料关联 ====================
+model RecipeSeasoning {
+  id          String @id @default(cuid())
+  recipeId    String @map("recipe_id")
+  seasoningId String @map("seasoning_id")
+  quantity    Float  @default(0)
+  unit        String @default("勺")
+
+  recipe    Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  seasoning Seasoning @relation(fields: [seasoningId], references: [id], onDelete: Restrict)
+
+  @@map("recipe_seasonings")
+}
+
+// ==================== 菜单计划 ====================
+model MenuPlan {
+  id        String   @id @default(cuid())
+  name      String
+  date      DateTime @default(now())
+  mealType  String   @map("meal_type") // 早餐/午餐/晚餐
+  recipeIds String   @map("recipe_ids") // JSON array of recipe IDs
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("menu_plans")
+}
+
+// ==================== 采购清单 ====================
+model ShoppingList {
+  id            String   @id @default(cuid())
+  name          String
+  sourcePlanIds String   @map("source_plan_ids") // JSON array of plan IDs
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  items ShoppingItem[]
+
+  @@map("shopping_lists")
+}
+
+model ShoppingItem {
+  id             String  @id @default(cuid())
+  shoppingListId String  @map("shopping_list_id")
+  ingredientId   String? @map("ingredient_id")
+  seasoningId    String? @map("seasoning_id")
+  name           String
+  quantity       Float   @default(0)
+  unit           String  @default("个")
+  purchased      Boolean @default(false)
+  notes          String?
+
+  list ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+
+  @@map("shopping_items")
+}
+
+// ==================== 点评 ====================
+model Feedback {
+  id          String   @id @default(cuid())
+  recipeId    String   @map("recipe_id")
+  cookDate    DateTime @default(now()) @map("cook_date")
+  rating      Int      @default(3) // 1-5
+  reviewText  String?  @map("review_text")
+  usageCount  Int      @default(1) @map("usage_count")
+  suggestions String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@map("feedbacks")
+}
