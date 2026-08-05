@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,31 +8,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { createMenuPlan, deleteMenuPlan } from "@/lib/actions/menu-plans";
-import { createShoppingList } from "@/lib/actions/shopping-lists";
+import { createMenuPlan, deleteMenuPlan, toggleMenuPlanCompleted } from "@/lib/actions/menu-plans";
+import { RECIPE_CATEGORIES, RECIPE_CATEGORY_COLORS, RECIPE_TAG_OPTIONS, DIFFICULTY_MAP, DIFFICULTY_COLORS } from "@/lib/constants";
 import { toast } from "sonner";
-import { Plus, Trash2, Shuffle, Printer, ShoppingCart, Clock, Signal, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Trash2, Printer, X, CheckCircle2, Circle, CalendarDays } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 type RecipeItem = {
   id: string; name: string; category: string; difficulty: number;
-  totalTimeMinutes: number; servings: number;
+  totalTimeMinutes: number; servings: number; tags: string | null;
   ingredients: { ingredient: { name: string }; quantity: number; unit: string }[];
   seasonings: { seasoning: { id: string; name: string; icon: string }; quantity: number; unit: string }[];
 };
 
 type PlanItem = {
   id: string; name: string; date: string; mealType: string;
-  recipeIds: string; notes: string | null;
+  recipeIds: string; notes: string | null; completed: boolean;
 };
 
 type Props = { recipes: RecipeItem[]; plans: PlanItem[] };
 
 const MEAL_TYPES = ["早餐", "午餐", "晚餐"];
-const DIFFICULTY_MAP: Record<number, string> = { 1: "超简单", 2: "简单", 3: "中等", 4: "较难", 5: "复杂" };
 
 export function MenuPlanClient({ recipes, plans }: Props) {
   const [selectedRecipes, setSelectedRecipes] = useState<string[]>([]);
@@ -40,26 +38,31 @@ export function MenuPlanClient({ recipes, plans }: Props) {
   const [mealType, setMealType] = useState("午餐");
   const [loading, setLoading] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [randomCount, setRandomCount] = useState(3);
-  const [sortOrder, setSortOrder] = useState<"difficulty" | "time" | "none">("difficulty");
-  const [selectedPlanIds, setSelectedPlanIds] = useState<string[]>([]);
 
-  // Sort recipes
-  const sortedRecipes = [...recipes].sort((a, b) => {
-    if (sortOrder === "difficulty") return a.difficulty - b.difficulty;
-    if (sortOrder === "time") return a.totalTimeMinutes - b.totalTimeMinutes;
-    return 0;
+  // 筛选器：难度 / 分类 / 标签
+  const [diffFilter, setDiffFilter] = useState("全部");
+  const [catFilter, setCatFilter] = useState("全部");
+  const [tagFilter, setTagFilter] = useState("全部");
+
+  // 筛选后按分类分组
+  const filtered = recipes.filter((r) => {
+    if (diffFilter !== "全部" && r.difficulty !== parseInt(diffFilter)) return false;
+    if (catFilter !== "全部" && r.category !== catFilter) return false;
+    if (tagFilter !== "全部") {
+      let tags: string[] = [];
+      try { tags = r.tags ? JSON.parse(r.tags) : []; } catch {}
+      if (!tags.includes(tagFilter)) return false;
+    }
+    return true;
   });
+
+  const grouped = RECIPE_CATEGORIES.map((c) => ({
+    category: c,
+    items: filtered.filter((r) => r.category === c),
+  })).filter((g) => g.items.length > 0);
 
   function toggleRecipe(id: string) {
     setSelectedRecipes((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
-  }
-
-  function randomSelect() {
-    const available = recipes.filter((r) => !selectedRecipes.includes(r.id));
-    const shuffled = [...available].sort(() => Math.random() - 0.5);
-    const newSelected = [...selectedRecipes, ...shuffled.slice(0, randomCount).map((r) => r.id)];
-    setSelectedRecipes(newSelected.slice(0, selectedRecipes.length + randomCount));
   }
 
   async function handleCreatePlan() {
@@ -87,6 +90,13 @@ export function MenuPlanClient({ recipes, plans }: Props) {
     finally { setDeleteId(null); }
   }
 
+  async function handleToggleCompleted(plan: PlanItem) {
+    try {
+      await toggleMenuPlanCompleted(plan.id, plan.completed);
+      toast.success(plan.completed ? "已取消完成" : "已标记完成");
+    } catch { toast.error("操作失败"); }
+  }
+
   function getPlanRecipes(plan: PlanItem): RecipeItem[] {
     try {
       const ids: string[] = JSON.parse(plan.recipeIds);
@@ -106,162 +116,212 @@ export function MenuPlanClient({ recipes, plans }: Props) {
     window.print();
   }
 
+  function selectedRecipeCount(category: string): number {
+    return grouped.find((g) => g.category === category)?.items.filter((r) => selectedRecipes.includes(r.id)).length || 0;
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">菜单安排</h1>
-          <p className="text-muted-foreground">安排菜单顺序、随机生成、导出打印</p>
-        </div>
-        <div className="flex gap-2">
+      <PageHeader
+        icon={<CalendarDays className="h-6 w-6 text-blue-500" />}
+        title="菜单安排"
+        description="按分类挑选菜谱、安排菜单、导出打印"
+        actions={
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="h-4 w-4 mr-2" />打印
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <Tabs defaultValue="plan">
-        <TabsList>
-          <TabsTrigger value="plan">计划管理</TabsTrigger>
-          <TabsTrigger value="generate">随机搭配</TabsTrigger>
-        </TabsList>
+      {/* 创建新计划 */}
+      <Card>
+        <CardHeader><CardTitle className="text-lg">创建新计划</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <Label htmlFor="planName">计划名称</Label>
+              <Input id="planName" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="如：周末家宴" />
+            </div>
+            <div className="w-32">
+              <Label>餐别</Label>
+              <Select value={mealType} onValueChange={setMealType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {MEAL_TYPES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-        <TabsContent value="plan" className="space-y-4 pt-4">
-          {/* Create new plan */}
-          <Card>
-            <CardHeader><CardTitle className="text-lg">创建新计划</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <Label htmlFor="planName">计划名称</Label>
-                  <Input id="planName" value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="如：周末家宴" />
-                </div>
-                <div className="w-32">
-                  <Label>餐别</Label>
-                  <Select value={mealType} onValueChange={setMealType}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {MEAL_TYPES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+          <div className="flex items-center justify-between">
+            <Label className="text-base font-medium">
+              选择菜谱（<span className="text-primary">{selectedRecipes.length}</span>道已选，
+              总耗时约<span className="text-primary">{getTotalTime(selectedRecipes)}</span>分钟）
+            </Label>
+            <Button onClick={handleCreatePlan} disabled={loading}>
+              <Plus className="h-4 w-4 mr-2" />创建计划
+            </Button>
+          </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <Label>
-                    选择菜谱（{selectedRecipes.length}道已选，
-                    总耗时约{getTotalTime(selectedRecipes)}分钟）
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <Label className="text-xs text-muted-foreground">排序：</Label>
-                    <Select value={sortOrder} onValueChange={(v) => setSortOrder(v as any)}>
-                      <SelectTrigger className="w-24 h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="difficulty">按难度</SelectItem>
-                        <SelectItem value="time">按耗时</SelectItem>
-                        <SelectItem value="none">默认</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="border rounded-lg max-h-64 overflow-y-auto">
-                  {sortedRecipes.map((r) => (
-                    <label key={r.id} className={`flex items-center gap-3 p-2 hover:bg-accent cursor-pointer ${selectedRecipes.includes(r.id) ? "bg-accent" : ""}`}>
-                      <Checkbox checked={selectedRecipes.includes(r.id)} onCheckedChange={() => toggleRecipe(r.id)} />
-                      <div className="flex-1">
-                        <span className="font-medium">{r.name}</span>
-                        <div className="flex gap-2 text-xs text-muted-foreground">
-                          <span>{r.category}</span>
-                          <span>·</span>
-                          <span><Clock className="h-3 w-3 inline" /> {r.totalTimeMinutes}min</span>
-                          <span>·</span>
-                          <span><Signal className="h-3 w-3 inline" /> {DIFFICULTY_MAP[r.difficulty]}</span>
-                          <span>·</span>
-                          <span>{r.servings}人份</span>
-                        </div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <Button onClick={handleCreatePlan} disabled={loading}>
-                <Plus className="h-4 w-4 mr-2" />创建计划
+          {/* 筛选器 */}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <Label className="text-xs text-muted-foreground whitespace-nowrap">难度</Label>
+              <Select value={diffFilter} onValueChange={setDiffFilter}>
+                <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="全部">全部</SelectItem>
+                  {[1, 2, 3, 4, 5].map((d) => <SelectItem key={d} value={String(d)}>{DIFFICULTY_MAP[d]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="text-xs text-muted-foreground whitespace-nowrap">分类</Label>
+              <Select value={catFilter} onValueChange={setCatFilter}>
+                <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="全部">全部</SelectItem>
+                  {RECIPE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="text-xs text-muted-foreground whitespace-nowrap">标签</Label>
+              <Select value={tagFilter} onValueChange={setTagFilter}>
+                <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="全部">全部</SelectItem>
+                  {RECIPE_TAG_OPTIONS.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            {(diffFilter !== "全部" || catFilter !== "全部" || tagFilter !== "全部") && (
+              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setDiffFilter("全部"); setCatFilter("全部"); setTagFilter("全部"); }}>
+                <X className="h-3 w-3 mr-1" />清除筛选
               </Button>
-            </CardContent>
-          </Card>
+            )}
+            <span className="text-xs text-muted-foreground ml-auto">共 {filtered.length} 道</span>
+          </div>
 
-          {/* Existing plans */}
-          <Card>
-            <CardHeader><CardTitle className="text-lg">已有计划</CardTitle></CardHeader>
-            <CardContent>
-              {plans.length === 0 ? (
-                <p className="text-center py-8 text-muted-foreground">还没有创建任何计划</p>
-              ) : (
-                <div className="space-y-4">
+          {/* 按分类分组的小表格 */}
+          {grouped.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground">没有匹配的菜谱</p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {grouped.map((group) => (
+                <Card key={group.category} className="border">
+                  <CardHeader className="py-2 px-3">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary" className={RECIPE_CATEGORY_COLORS[group.category]}>{group.category}</Badge>
+                      <span className="text-xs text-muted-foreground">已选 {selectedRecipeCount(group.category)} / {group.items.length}</span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-8"></TableHead>
+                          <TableHead>菜名</TableHead>
+                          <TableHead className="text-center">难度</TableHead>
+                          <TableHead className="text-center">耗时</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {group.items.map((r) => (
+                          <TableRow key={r.id} className={`cursor-pointer ${selectedRecipes.includes(r.id) ? "bg-accent" : ""}`} onClick={() => toggleRecipe(r.id)}>
+                            <TableCell><Checkbox checked={selectedRecipes.includes(r.id)} onCheckedChange={() => toggleRecipe(r.id)} onClick={(e) => e.stopPropagation()} /></TableCell>
+                            <TableCell>
+                              <span className="font-medium">{r.name}</span>
+                              <div className="flex flex-wrap gap-1 mt-0.5">
+                                {(() => { try { return r.tags ? (JSON.parse(r.tags) as string[]) : []; } catch { return []; } })().map((t) => (
+                                  <Badge key={t} variant="outline" className="text-[10px] px-1 py-0">{t}</Badge>
+                                ))}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center"><Badge variant="secondary" className={DIFFICULTY_COLORS[r.difficulty]}>{DIFFICULTY_MAP[r.difficulty]}</Badge></TableCell>
+                            <TableCell className="text-center text-xs">{r.totalTimeMinutes}分钟</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 已有计划 */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg">已有计划</CardTitle>
+            <span className="text-sm text-muted-foreground">共 {plans.length} 个 · 已完成 {plans.filter((p) => p.completed).length} 个</span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {plans.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground">还没有创建任何计划</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10"></TableHead>
+                    <TableHead>计划名称</TableHead>
+                    <TableHead>餐别</TableHead>
+                    <TableHead className="text-center">菜数</TableHead>
+                    <TableHead className="text-center">总耗时</TableHead>
+                    <TableHead className="hidden md:table-cell">菜品</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {plans.map((plan) => {
                     const planRecipes = getPlanRecipes(plan);
                     const sortedPlanRecipes = [...planRecipes].sort((a, b) => a.difficulty - b.difficulty || a.totalTimeMinutes - b.totalTimeMinutes);
                     return (
-                      <Card key={plan.id} className="border">
-                        <CardContent className="pt-4">
-                          <div className="flex items-center justify-between mb-3">
-                            <div>
-                              <h3 className="font-semibold">{plan.name}</h3>
-                              <p className="text-sm text-muted-foreground">
-                                {plan.mealType} · {planRecipes.length}道菜 · 总计约{getTotalTime(JSON.parse(plan.recipeIds))}分钟
-                              </p>
+                      <React.Fragment key={plan.id}>
+                        <TableRow className={plan.completed ? "opacity-60" : ""}>
+                          <TableCell>
+                            <button onClick={() => handleToggleCompleted(plan)} className="hover:scale-110 transition-transform" title={plan.completed ? "标记为未完成" : "标记为已完成"}>
+                              {plan.completed
+                                ? <CheckCircle2 className="h-5 w-5 text-green-500" />
+                                : <Circle className="h-5 w-5 text-muted-foreground" />}
+                            </button>
+                          </TableCell>
+                          <TableCell>
+                            <span className={`font-medium ${plan.completed ? "line-through text-muted-foreground" : ""}`}>{plan.name}</span>
+                            <div className="text-xs text-muted-foreground">
+                              {plan.completed ? "已完成" : "未完成"} · {new Date(plan.date).toLocaleDateString("zh-CN")}
                             </div>
+                          </TableCell>
+                          <TableCell><Badge variant="secondary" className="text-xs">{plan.mealType}</Badge></TableCell>
+                          <TableCell className="text-center">{planRecipes.length}道</TableCell>
+                          <TableCell className="text-center text-xs">约{getTotalTime(JSON.parse(plan.recipeIds))}分钟</TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <div className="flex flex-wrap gap-1 max-w-md">
+                              {sortedPlanRecipes.map((r) => (
+                                <Badge key={r.id} variant="outline" className="text-[10px] px-1.5 py-0">{r.name}</Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
                             <Button variant="ghost" size="icon" onClick={() => setDeleteId(plan.id)}>
                               <Trash2 className="h-4 w-4 text-red-500" />
                             </Button>
-                          </div>
-
-                          <div className="space-y-1 mb-3">
-                            {sortedPlanRecipes.map((r, idx) => (
-                              <div key={r.id} className="flex items-center gap-2 text-sm py-1">
-                                <Badge variant="secondary" className="w-6 h-6 rounded-full flex items-center justify-center p-0 text-xs">
-                                  {idx + 1}
-                                </Badge>
-                                <span className="flex-1">{r.name}</span>
-                                <span className="text-xs text-muted-foreground">{DIFFICULTY_MAP[r.difficulty]} · {r.totalTimeMinutes}分钟</span>
-                              </div>
-                            ))}
-                          </div>
-
-                          {plan.notes && <p className="text-sm text-muted-foreground mb-3">📝 {plan.notes}</p>}
-                        </CardContent>
-                      </Card>
+                          </TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     );
                   })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="generate" className="space-y-4 pt-4">
-          <Card>
-            <CardHeader><CardTitle className="text-lg">随机搭配</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-32">
-                  <Label>选择数量</Label>
-                  <Input type="number" min={1} max={recipes.length} value={randomCount} onChange={(e) => setRandomCount(parseInt(e.target.value) || 1)} />
-                </div>
-                <Button onClick={randomSelect} className="mt-6">
-                  <Shuffle className="h-4 w-4 mr-2" />随机选择
-                </Button>
-                <Button variant="outline" onClick={() => setSelectedRecipes([])} className="mt-6">
-                  清空选择
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground">将在未选中的菜谱中随机挑选 {randomCount} 道</p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>

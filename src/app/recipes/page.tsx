@@ -3,7 +3,9 @@ import { RecipeListClient } from "@/components/kitchen/RecipeListClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function RecipesPage() {
+export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  const { category } = await searchParams;
+
   const recipes = await db.recipe.findMany({
     orderBy: { createdAt: "desc" },
     include: {
@@ -12,5 +14,5 @@ export default async function RecipesPage() {
     },
   });
 
-  return <div className="space-y-6"><RecipeListClient recipes={recipes} /></div>;
+  return <div className="space-y-6"><RecipeListClient recipes={recipes} initialCategory={category} /></div>;
 }

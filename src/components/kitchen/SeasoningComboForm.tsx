@@ -9,10 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { createSeasoningCombo, updateSeasoningCombo } from "@/lib/actions/seasoning-combos";
+import { COMBO_CATEGORIES } from "@/lib/constants";
 import { toast } from "sonner";
 import { X } from "lucide-react";
-
-const CATEGORIES = ["酸辣", "红烧", "凉拌", "清炒", "煲汤", "卤味", "咖喱", "烧烤", "糖醋", "鱼香"];
 
 type SeasoningItem = { id: string; name: string; icon: string; category: string };
 
@@ -65,10 +64,10 @@ export function SeasoningComboForm({ open, onOpenChange, seasonings, editItem }:
 
           <div className="grid gap-2">
             <Label>分类 *</Label>
-            <Select name="category" required defaultValue={editItem?.category || CATEGORIES[0]}>
+            <Select name="category" required defaultValue={editItem?.category || COMBO_CATEGORIES[0]}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                {COMBO_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

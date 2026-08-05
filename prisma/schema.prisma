@@ -14,6 +14,7 @@ datasource db {
 model Kitchenware {
   id                 String   @id @default(cuid())
   name               String
+  icon               String   @default("🔧") // emoji
   category           String   // 锅/碗/刀具/砧板/电器/其他
   description        String?
   usageInstructions  String?  @map("usage_instructions")
@@ -32,13 +33,15 @@ model Seasoning {
   id                  String   @id @default(cuid())
   name                String
   icon                String   @default("🧂") // emoji
-  category            String   // 酱油/醋/辣椒/香料/酱料/油/其他
+  category            String   // 基础调味类/增香提味类/上色调色类/去腥增香类（干香料）/去腥增香类（粉末）/辅助加工类
   functionDescription String?  @map("function_description")
   source              String?  // 来源
   brand               String?  // 品牌
-  spicinessLevel      Int?     @map("spiciness_level") // 1-5 辣度
   remainingQuantity   Int      @default(1) @map("remaining_quantity")
   unit                String   @default("瓶") // 瓶/袋/罐/g/ml
+  storageMethod       String?  @map("storage_method")
+  storageDuration     Int?     @map("storage_duration")
+  storageDurationUnit String?  @map("storage_duration_unit") // 天/月
   notes               String?
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
@@ -65,10 +68,13 @@ model SeasoningCombo {
 model Ingredient {
   id                  String   @id @default(cuid())
   name                String
-  category            String   // 蔬菜/肉类/海鲜/豆制品/蛋奶/主食/干货/水果
+  icon                String   @default("🥬") // emoji
+  category            String   // 畜肉类/禽肉类/水产类/蛋奶类/叶菜类/根茎类/茄果类/瓜类/豆类（鲜）/豆制品/干货菌菇/主食谷物/香辛辅料/水果类
   preparationMethods  String?  @map("preparation_methods") // JSON: ["清洗", "切片"...]
-  storageInfo         String?  @map("storage_info")
   defaultUnit         String   @default("个") @map("default_unit") // 个/g/ml/根/把/颗
+  storageMethod       String?  @map("storage_method")
+  storageDuration     Int?     @map("storage_duration")
+  storageDurationUnit String?  @map("storage_duration_unit") // 天/月
   notes               String?
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
@@ -85,6 +91,7 @@ model Recipe {
   category         String   // 红烧/凉拌/汤羹/清炒/蒸/炖/煎炸/主食/甜品
   description      String?
   difficulty       Int      @default(3) // 1-5
+  tags             String?  // JSON array ["🌶️ 微辣", "👍 推荐", "🔥 热门"...]
   totalTimeMinutes Int      @default(30) @map("total_time_minutes")
   servings         Int      @default(2)
   imageUrl         String?  @map("image_url")
@@ -120,6 +127,7 @@ model RecipeStep {
   id              String  @id @default(cuid())
   recipeId        String  @map("recipe_id")
   stepOrder       Int     @map("step_order")
+  phase           String  @default("烹饪过程") // 食材预处理/调料预调/烹饪过程/出锅收尾
   description     String
   durationMinutes Int?    @map("duration_minutes")
   tips            String?
@@ -151,6 +159,7 @@ model MenuPlan {
   mealType  String   @map("meal_type") // 早餐/午餐/晚餐
   recipeIds String   @map("recipe_ids") // JSON array of recipe IDs
   notes     String?
+  completed Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

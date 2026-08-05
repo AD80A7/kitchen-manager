@@ -31,3 +31,8 @@ export async function deleteMenuPlan(id: string) {
   await db.menuPlan.delete({ where: { id } });
   revalidatePath("/menu-plan");
 }
+
+export async function toggleMenuPlanCompleted(id: string, completed: boolean) {
+  await db.menuPlan.update({ where: { id }, data: { completed: !completed } });
+  revalidatePath("/menu-plan");
+}

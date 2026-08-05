@@ -37,6 +37,7 @@ export async function toggleShoppingItem(id: string, purchased: boolean) {
 }
 
 // Get aggregated shopping list from menu plans
+// 只汇总食材（忽略调料），并记录每个食材来自哪些菜谱
 export async function getAggregatedShoppingItems(planIds: string[]) {
   const plans = await db.menuPlan.findMany({
     where: { id: { in: planIds } },
@@ -55,9 +56,8 @@ export async function getAggregatedShoppingItems(planIds: string[]) {
     },
   });
 
-  // Aggregate
-  const ingredientMap = new Map<string, { name: string; quantity: number; unit: string }>();
-  const seasoningMap = new Map<string, { name: string; quantity: number; unit: string }>();
+  // 只聚合食材，忽略调料
+  const ingredientMap = new Map<string, { name: string; quantity: number; unit: string; recipes: string[] }>();
 
   for (const recipe of recipes) {
     for (const ri of recipe.ingredients) {
@@ -65,23 +65,20 @@ export async function getAggregatedShoppingItems(planIds: string[]) {
       const existing = ingredientMap.get(key);
       if (existing) {
         existing.quantity += ri.quantity;
+        if (!existing.recipes.includes(recipe.name)) existing.recipes.push(recipe.name);
       } else {
-        ingredientMap.set(key, { name: ri.ingredient.name, quantity: ri.quantity, unit: ri.unit });
-      }
-    }
-    for (const rs of recipe.seasonings) {
-      const key = rs.seasoningId;
-      const existing = seasoningMap.get(key);
-      if (existing) {
-        existing.quantity += rs.quantity;
-      } else {
-        seasoningMap.set(key, { name: rs.seasoning.name, quantity: rs.quantity, unit: rs.unit });
+        ingredientMap.set(key, {
+          name: ri.ingredient.name,
+          quantity: ri.quantity,
+          unit: ri.unit,
+          recipes: [recipe.name],
+        });
       }
     }
   }
 
   return {
     ingredients: Array.from(ingredientMap.values()),
-    seasonings: Array.from(seasoningMap.values()),
+    seasonings: [] as never[],
   };
 }

@@ -6,27 +6,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Pencil, Trash2 } from "lucide-react";
 import { deleteIngredient } from "@/lib/actions/ingredients";
+import { INGREDIENT_CATEGORY_COLORS } from "@/lib/constants";
 import { toast } from "sonner";
 import { useState } from "react";
 
 type IngredientItem = {
-  id: string; name: string; category: string;
-  preparationMethods: string | null; storageInfo: string | null;
+  id: string; name: string; icon: string; category: string;
+  preparationMethods: string | null;
   defaultUnit: string; notes: string | null;
+  storageMethod: string | null; storageDuration: number | null; storageDurationUnit: string | null;
 };
 
 type Props = { items: IngredientItem[]; onEdit: (item: IngredientItem) => void };
-
-const CATEGORY_COLORS: Record<string, string> = {
-  蔬菜: "bg-green-100 text-green-800",
-  肉类: "bg-red-100 text-red-800",
-  海鲜: "bg-cyan-100 text-cyan-800",
-  豆制品: "bg-yellow-100 text-yellow-800",
-  蛋奶: "bg-orange-100 text-orange-800",
-  主食: "bg-amber-100 text-amber-800",
-  干货: "bg-stone-100 text-stone-800",
-  水果: "bg-pink-100 text-pink-800",
-};
 
 export function IngredientTable({ items, onEdit }: Props) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -44,33 +35,35 @@ export function IngredientTable({ items, onEdit }: Props) {
 
   return (
     <>
+      <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-10">图标</TableHead>
             <TableHead>名称</TableHead>
             <TableHead>分类</TableHead>
-            <TableHead>处理方式</TableHead>
-            <TableHead>保存方式</TableHead>
-            <TableHead>默认单位</TableHead>
+            <TableHead className="hidden md:table-cell">处理方式</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id}>
+              <TableCell className="text-xl">{item.icon}</TableCell>
               <TableCell className="font-medium">{item.name}</TableCell>
-              <TableCell><Badge variant="secondary" className={CATEGORY_COLORS[item.category]}>{item.category}</Badge></TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
+              <TableCell><Badge variant="secondary" className={INGREDIENT_CATEGORY_COLORS[item.category] || ""}>{item.category}</Badge></TableCell>
+              <TableCell className="hidden md:table-cell">
+                <div className="flex flex-wrap gap-1 max-w-[300px]">
                   {item.preparationMethods
-                    ? (JSON.parse(item.preparationMethods) as string[]).map((m) => (
+                    ? (JSON.parse(item.preparationMethods) as string[]).slice(0, 4).map((m) => (
                         <Badge key={m} variant="outline" className="text-xs">{m}</Badge>
                       ))
                     : <span className="text-muted-foreground text-sm">-</span>}
+                  {item.preparationMethods && (JSON.parse(item.preparationMethods) as string[]).length > 4 && (
+                    <span className="text-xs text-muted-foreground">+{(JSON.parse(item.preparationMethods) as string[]).length - 4}</span>
+                  )}
                 </div>
               </TableCell>
-              <TableCell className="text-muted-foreground text-sm">{item.storageInfo || "-"}</TableCell>
-              <TableCell>{item.defaultUnit}</TableCell>
               <TableCell className="text-right">
                 <Button variant="ghost" size="icon" onClick={() => onEdit(item)}><Pencil className="h-4 w-4" /></Button>
                 <Button variant="ghost" size="icon" onClick={() => setDeleteId(item.id)}><Trash2 className="h-4 w-4 text-red-500" /></Button>
@@ -79,6 +72,7 @@ export function IngredientTable({ items, onEdit }: Props) {
           ))}
         </TableBody>
       </Table>
+      </div>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>

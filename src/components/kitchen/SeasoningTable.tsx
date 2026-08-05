@@ -6,36 +6,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Pencil, Trash2 } from "lucide-react";
 import { deleteSeasoning } from "@/lib/actions/seasonings";
+import { SEASONING_CATEGORY_COLORS } from "@/lib/constants";
 import { toast } from "sonner";
 import { useState } from "react";
 
 type SeasoningItem = {
   id: string; name: string; icon: string; category: string;
   functionDescription: string | null; source: string | null; brand: string | null;
-  spicinessLevel: number | null; remainingQuantity: number; unit: string; notes: string | null;
+  remainingQuantity: number; unit: string; notes: string | null;
+  storageMethod: string | null; storageDuration: number | null; storageDurationUnit: string | null;
 };
 
 type Props = { items: SeasoningItem[]; onEdit: (item: SeasoningItem) => void };
-
-const CATEGORY_COLORS: Record<string, string> = {
-  酱油: "bg-amber-100 text-amber-800",
-  醋: "bg-lime-100 text-lime-800",
-  辣椒: "bg-red-100 text-red-800",
-  香料: "bg-emerald-100 text-emerald-800",
-  酱料: "bg-orange-100 text-orange-800",
-  油: "bg-yellow-100 text-yellow-800",
-  其他: "bg-gray-100 text-gray-800",
-};
 
 export function SeasoningTable({ items, onEdit }: Props) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   async function handleDelete() {
     if (!deleteId) return;
-    try {
-      await deleteSeasoning(deleteId);
-      toast.success("已删除");
-    } catch { toast.error("删除失败"); }
+    try { await deleteSeasoning(deleteId); toast.success("已删除"); }
+    catch { toast.error("删除失败"); }
     finally { setDeleteId(null); }
   }
 
@@ -45,15 +35,15 @@ export function SeasoningTable({ items, onEdit }: Props) {
 
   return (
     <>
+      <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="w-10">图标</TableHead>
             <TableHead>名称</TableHead>
             <TableHead>分类</TableHead>
-            <TableHead>品牌/来源</TableHead>
-            <TableHead className="text-center">辣度</TableHead>
-            <TableHead className="text-center">余量</TableHead>
+            <TableHead>功能</TableHead>
+            <TableHead className="hidden md:table-cell">品牌/来源</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -62,17 +52,12 @@ export function SeasoningTable({ items, onEdit }: Props) {
             <TableRow key={item.id}>
               <TableCell className="text-xl">{item.icon}</TableCell>
               <TableCell className="font-medium">{item.name}</TableCell>
-              <TableCell><Badge variant="secondary" className={CATEGORY_COLORS[item.category]}>{item.category}</Badge></TableCell>
-              <TableCell className="text-muted-foreground text-sm">
+              <TableCell><Badge variant="secondary" className={SEASONING_CATEGORY_COLORS[item.category] || ""}>{item.category}</Badge></TableCell>
+              <TableCell className="max-w-[200px] truncate text-muted-foreground text-sm">
+                {item.functionDescription || "-"}
+              </TableCell>
+              <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
                 {[item.brand, item.source].filter(Boolean).join(" / ") || "-"}
-              </TableCell>
-              <TableCell className="text-center">
-                {item.spicinessLevel ? "🌶️".repeat(item.spicinessLevel) : "-"}
-              </TableCell>
-              <TableCell className="text-center">
-                <span className={item.remainingQuantity === 0 ? "text-red-500 font-bold" : ""}>
-                  {item.remainingQuantity}
-                </span>{" "}{item.unit}
               </TableCell>
               <TableCell className="text-right">
                 <Button variant="ghost" size="icon" onClick={() => onEdit(item)}><Pencil className="h-4 w-4" /></Button>
@@ -82,6 +67,7 @@ export function SeasoningTable({ items, onEdit }: Props) {
           ))}
         </TableBody>
       </Table>
+      </div>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent>

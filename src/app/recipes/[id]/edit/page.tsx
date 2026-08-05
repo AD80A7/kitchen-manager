@@ -15,8 +15,8 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
         seasonings: true,
       },
     }),
-    db.ingredient.findMany({ select: { id: true, name: true, defaultUnit: true }, orderBy: { name: "asc" } }),
-    db.seasoning.findMany({ select: { id: true, name: true, icon: true, unit: true }, orderBy: { name: "asc" } }),
+    db.ingredient.findMany({ select: { id: true, name: true, defaultUnit: true, preparationMethods: true }, orderBy: [{ category: "asc" }, { name: "asc" }] }),
+    db.seasoning.findMany({ select: { id: true, name: true, icon: true, unit: true }, orderBy: [{ category: "asc" }, { name: "asc" }] }),
   ]);
 
   if (!recipe) notFound();

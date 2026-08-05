@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeft, Clock, Users, Signal, Pencil } from "lucide-react";
+import { DIFFICULTY_MAP } from "@/lib/constants";
+import { RecipeExportButton } from "@/components/kitchen/RecipeExportButton";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 export const dynamic = "force-dynamic";
-
-const DIFFICULTY_MAP: Record<number, string> = { 1: "超简单", 2: "简单", 3: "中等", 4: "较难", 5: "复杂" };
 
 export default async function RecipeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,16 +30,26 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/recipes"><Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button></Link>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight">{recipe.name}</h1>
-          {recipe.description && <p className="text-muted-foreground">{recipe.description}</p>}
+      <PageHeader
+        icon={<Link href="/recipes"><Button variant="ghost" size="icon" className="h-9 w-9"><ArrowLeft className="h-5 w-5" /></Button></Link>}
+        title={recipe.name}
+        description={recipe.description || undefined}
+        actions={
+          <>
+            <Link href={`/recipes/${recipe.id}/edit`}>
+              <Button variant="outline"><Pencil className="h-4 w-4 mr-2" />编辑</Button>
+            </Link>
+            <RecipeExportButton recipe={recipe as any} />
+          </>
+        }
+      />
+
+      {/* Image */}
+      {recipe.imageUrl && (
+        <div className="rounded-lg overflow-hidden max-h-80">
+          <img src={recipe.imageUrl} alt={recipe.name} className="w-full h-80 object-cover" />
         </div>
-        <Link href={`/recipes/${recipe.id}/edit`}>
-          <Button variant="outline"><Pencil className="h-4 w-4 mr-2" />编辑</Button>
-        </Link>
-      </div>
+      )}
 
       {/* Meta */}
       <div className="flex flex-wrap gap-4">
@@ -47,6 +58,15 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
         <div className="flex items-center gap-1 text-sm text-muted-foreground"><Clock className="h-4 w-4" />{recipe.totalTimeMinutes} 分钟</div>
         <div className="flex items-center gap-1 text-sm text-muted-foreground"><Users className="h-4 w-4" />{recipe.servings} 人份</div>
       </div>
+
+      {/* Tags */}
+      {recipe.tags && (
+        <div className="flex flex-wrap gap-1.5">
+          {(JSON.parse(recipe.tags) as string[]).map((tag) => (
+            <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Ingredients */}
@@ -89,23 +109,37 @@ export default async function RecipeDetailPage({ params }: { params: Promise<{ i
         <CardHeader>
           <CardTitle className="text-lg">步骤（合计约 {totalStepTime} 分钟）</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {recipe.steps.map((step) => (
-              <div key={step.id} className="flex gap-4">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
-                  {step.stepOrder}
+        <CardContent className="space-y-4">
+          {["食材预处理", "调料预调", "烹饪过程", "出锅收尾"].map((phase) => {
+            const phaseSteps = recipe.steps.filter((s) => s.phase === phase).sort((a, b) => a.stepOrder - b.stepOrder);
+            if (phaseSteps.length === 0) return null;
+            const phaseIcons: Record<string, string> = { "食材预处理": "🥬", "调料预调": "🧂", "烹饪过程": "🍳", "出锅收尾": "🍽️" };
+            const phaseTime = phaseSteps.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
+            return (
+              <div key={phase}>
+                <div className="flex items-center gap-2 mb-2 text-sm font-medium text-muted-foreground">
+                  <span>{phaseIcons[phase]}</span> {phase}
+                  {phaseTime > 0 && <span className="text-xs">（约{phaseTime}分钟）</span>}
                 </div>
-                <div className="flex-1 space-y-1">
-                  <p>{step.description}</p>
-                  <div className="flex gap-4 text-xs text-muted-foreground">
-                    {step.durationMinutes ? <span>⏱ {step.durationMinutes}分钟</span> : null}
-                    {step.tips ? <span>💡 {step.tips}</span> : null}
-                  </div>
+                <div className="space-y-3 pl-1">
+                  {phaseSteps.map((step) => (
+                    <div key={step.id} className="flex gap-4">
+                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                        {step.stepOrder}
+                      </div>
+                      <div className="flex-1 space-y-1">
+                        <p>{step.description}</p>
+                        <div className="flex gap-4 text-xs text-muted-foreground">
+                          {step.durationMinutes ? <span>⏱ {step.durationMinutes}分钟</span> : null}
+                          {step.tips ? <span>💡 {step.tips}</span> : null}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </CardContent>
       </Card>
 

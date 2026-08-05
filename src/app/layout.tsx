@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </main>
           </div>
           <MobileNav />
-          <Toaster position="top-right" richColors />
+          <Toaster position="top-center" richColors duration={1500} />
         </TooltipProvider>
       </body>
     </html>
