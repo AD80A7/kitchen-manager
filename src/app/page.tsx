@@ -8,7 +8,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [kitchenwareCount, seasoningCount, ingredientCount, recipeCount, feedbackCount, planCount, shoppingListCount, recipes] = await Promise.all([
+  const [kitchenwareCount, seasoningCount, ingredientCount, recipeCount, feedbackCount, planCount, shoppingListCount, categoryAgg, recipes] = await Promise.all([
     db.kitchenware.count(),
     db.seasoning.count(),
     db.ingredient.count(),
@@ -16,14 +16,17 @@ export default async function HomePage() {
     db.feedback.count(),
     db.menuPlan.count(),
     db.shoppingList.count(),
+    // 全量菜谱分类分布（按分类分组计数）
+    db.recipe.groupBy({ by: ["category"], _count: { _all: true } }),
     db.recipe.findMany({ select: { id: true, name: true, category: true, totalTimeMinutes: true, difficulty: true, tags: true }, orderBy: { createdAt: "desc" }, take: 8 }),
   ]);
 
-  // 分类菜谱统计（基于最近 8 道，仅展示有菜的分类）
+  // 分类菜谱统计（基于全部菜谱，按 8 个分类顺序展示，0 的分类也显示「暂无」）
+  const countByCategory = new Map(categoryAgg.map((c) => [c.category, c._count._all]));
   const categoryCounts = RECIPE_CATEGORIES.map((c) => ({
     category: c,
-    count: recipes.filter((r) => r.category === c).length,
-  })).filter((x) => x.count > 0);
+    count: countByCategory.get(c) || 0,
+  }));
 
   const today = new Date();
   const weekday = ["日", "一", "二", "三", "四", "五", "六"][today.getDay()];
@@ -129,7 +132,9 @@ export default async function HomePage() {
                   <Link key={category} href={`/recipes?category=${category}`}>
                     <div className="flex items-center justify-between rounded-lg border p-2.5 hover:bg-accent transition-colors">
                       <Badge variant="secondary" className={RECIPE_CATEGORY_COLORS[category]}>{category}</Badge>
-                      <span className="text-sm font-medium">{count}</span>
+                      <span className={`text-sm font-medium ${count > 0 ? "" : "text-muted-foreground"}`}>
+                        {count > 0 ? count : "暂无"}
+                      </span>
                     </div>
                   </Link>
                 ))}

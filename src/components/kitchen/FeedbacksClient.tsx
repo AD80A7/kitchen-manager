@@ -49,20 +49,35 @@ export function FeedbacksClient({ recipes, feedbacks }: Props) {
     fbByRecipe.get(fb.recipeId)!.push(fb);
   }
 
-  // 层级：分类 → 所有菜谱（不管有没有评价）
+  // 层级：分类 → 所有菜谱（有评价的按最近评价时间在前，无评价的排后）
   type RecipeGroup = { recipe: Recipe; items: FeedbackItem[] };
   const categoryGroups: { category: string; recipes: RecipeGroup[] }[] = [];
 
+  function buildRecipes(list: Recipe[]) {
+    return list
+      .map((r) => {
+        const items = (fbByRecipe.get(r.id) || []).sort((a, b) => b.usageCount - a.usageCount);
+        // 最近一次评价时间（用于排序，无评价的用极早时间排最后）
+        const lastFeedback = items[0];
+        const lastTime = lastFeedback ? new Date(lastFeedback.cookDate).getTime() : 0;
+        return { recipe: r, items, lastTime };
+      })
+      .sort((a, b) => {
+        // 有评价的按最近评价时间降序在前；无评价的排最后
+        if (a.lastTime > 0 && b.lastTime > 0) return b.lastTime - a.lastTime;
+        if (a.lastTime > 0) return -1;
+        if (b.lastTime > 0) return 1;
+        return a.recipe.name < b.recipe.name ? -1 : a.recipe.name > b.recipe.name ? 1 : 0;
+      })
+      .map(({ recipe, items }) => ({ recipe, items }));
+  }
+
   for (const cat of [...(RECIPE_CATEGORIES as readonly string[])]) {
-    const recipesInCat = recipes.filter((r) => r.category === cat).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const recipesInCat = recipes.filter((r) => r.category === cat);
     if (recipesInCat.length === 0) continue;
     categoryGroups.push({
       category: cat,
-      recipes: recipesInCat.map((r) => ({
-        recipe: r,
-        // 按次数降序（最新评价在前），最近 2 条平铺、其余滑动
-        items: (fbByRecipe.get(r.id) || []).sort((a, b) => b.usageCount - a.usageCount),
-      })),
+      recipes: buildRecipes(recipesInCat),
     });
   }
 
@@ -71,10 +86,7 @@ export function FeedbacksClient({ recipes, feedbacks }: Props) {
   if (others.length > 0) {
     categoryGroups.push({
       category: "其他",
-      recipes: others.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((r) => ({
-        recipe: r,
-        items: (fbByRecipe.get(r.id) || []).sort((a, b) => b.usageCount - a.usageCount),
-      })),
+      recipes: buildRecipes(others),
     });
   }
 
@@ -158,31 +170,60 @@ export function FeedbacksClient({ recipes, feedbacks }: Props) {
                     </CardHeader>
                     <CardContent className="space-y-3 flex-1">
                       {items.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-4">暂无评价</p>
+                        // 无评价：显示引导按钮，避免空白
+                        <div className="flex flex-col items-center justify-center gap-2 py-6 flex-1">
+                          <p className="text-sm text-muted-foreground">这道菜还没有点评</p>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7"
+                            onClick={() => { setFormRecipeId(recipe.id); setRating(3); setUsageCount(1); }}
+                          >
+                            <Plus className="h-3 w-3 mr-1" />去评价
+                          </Button>
+                        </div>
                       ) : (
                         <>
-                          {/* 最近 2 条评价（固定展示 2 条） */}
-                          {items.slice(0, 2).map((fb) => (
-                            <div key={fb.id} className="border rounded-lg p-3 space-y-1.5">
+                          {/* 最近一次评价优先展示 */}
+                          <div key={items[0].id} className="border rounded-lg p-3 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-yellow-500 text-sm">{starStr(items[0].rating)}</span>
+                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[0].usageCount}次</Badge>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-muted-foreground">{fmtDate(items[0].cookDate)}</span>
+                                <button onClick={() => setDeleteId(items[0].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            {items[0].reviewText && <p className="text-sm">{items[0].reviewText}</p>}
+                            {items[0].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[0].suggestions}</p>}
+                            {!items[0].reviewText && !items[0].suggestions && (
+                              <p className="text-xs text-muted-foreground">无文字评价</p>
+                            )}
+                          </div>
+
+                          {/* 第二条评价（若有） */}
+                          {items[1] && (
+                            <div key={items[1].id} className="border rounded-lg p-3 space-y-1.5">
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-yellow-500 text-sm">{starStr(fb.rating)}</span>
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{fb.usageCount}次</Badge>
+                                  <span className="text-yellow-500 text-sm">{starStr(items[1].rating)}</span>
+                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[1].usageCount}次</Badge>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs text-muted-foreground">{fmtDate(fb.cookDate)}</span>
-                                  <button onClick={() => setDeleteId(fb.id)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                                  <span className="text-xs text-muted-foreground">{fmtDate(items[1].cookDate)}</span>
+                                  <button onClick={() => setDeleteId(items[1].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
                               </div>
-                              {fb.reviewText && <p className="text-sm">{fb.reviewText}</p>}
-                              {fb.suggestions && <p className="text-xs text-muted-foreground">💡 建议：{fb.suggestions}</p>}
-                              {!fb.reviewText && !fb.suggestions && (
-                                <p className="text-xs text-muted-foreground">无文字评价</p>
-                              )}
+                              {items[1].reviewText && <p className="text-sm line-clamp-2">{items[1].reviewText}</p>}
+                              {items[1].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[1].suggestions}</p>}
                             </div>
-                          ))}
+                          )}
 
                           {/* 超过 2 条：查看更多评价按钮 */}
                           {items.length > 2 && (
