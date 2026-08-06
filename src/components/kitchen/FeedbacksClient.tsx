@@ -156,114 +156,110 @@ export function FeedbacksClient({ recipes, feedbacks }: Props) {
                   {group.recipes.length} 道菜 · {group.recipes.reduce((s, r) => s + r.items.length, 0)} 条评价
                 </span>
               </div>
-              {/* 分类下的菜谱卡片：左右滑动 */}
-              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+              {/* 分类下的菜谱 */}
+              <div className="space-y-2">
                 {group.recipes.map(({ recipe, items }) => (
-                  <Card key={recipe.id} className="flex flex-col flex-shrink-0 w-72 snap-start">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="text-base truncate">{recipe.name}</CardTitle>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => { setFormRecipeId(recipe.id); setRating(3); setUsageCount(items.length + 1); }} title="记录点评">
-                          <Plus className="h-4 w-4" />
+                  items.length === 0 ? (
+                    // 无评价的菜谱：折叠成紧凑一行，不占空间
+                    <div key={recipe.id} className="flex items-center justify-between rounded-lg border px-3 py-2 bg-muted/30">
+                      <span className="text-sm text-muted-foreground">{recipe.name}</span>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground">未评价</span>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={() => { setFormRecipeId(recipe.id); setRating(3); setUsageCount(1); }} title="记录点评">
+                          <Plus className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3 flex-1">
-                      {items.length === 0 ? (
-                        // 无评价：显示引导按钮，避免空白
-                        <div className="flex flex-col items-center justify-center gap-2 py-6 flex-1">
-                          <p className="text-sm text-muted-foreground">这道菜还没有点评</p>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-xs h-7"
-                            onClick={() => { setFormRecipeId(recipe.id); setRating(3); setUsageCount(1); }}
-                          >
-                            <Plus className="h-3 w-3 mr-1" />去评价
+                    </div>
+                  ) : (
+                    <Card key={recipe.id} className="flex flex-col">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <CardTitle className="text-base truncate">{recipe.name}</CardTitle>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => { setFormRecipeId(recipe.id); setRating(3); setUsageCount(items.length + 1); }} title="记录点评">
+                            <Plus className="h-4 w-4" />
                           </Button>
                         </div>
-                      ) : (
-                        <>
-                          {/* 最近一次评价优先展示 */}
-                          <div key={items[0].id} className="border rounded-lg p-3 space-y-1.5">
+                      </CardHeader>
+                      <CardContent className="space-y-3 flex-1">
+                        {/* 最近一次评价优先展示 */}
+                        <div key={items[0].id} className="border rounded-lg p-3 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-yellow-500 text-sm">{starStr(items[0].rating)}</span>
+                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[0].usageCount}次</Badge>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">{fmtDate(items[0].cookDate)}</span>
+                              <button onClick={() => setDeleteId(items[0].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {items[0].reviewText && <p className="text-sm">{items[0].reviewText}</p>}
+                          {items[0].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[0].suggestions}</p>}
+                          {!items[0].reviewText && !items[0].suggestions && (
+                            <p className="text-xs text-muted-foreground">无文字评价</p>
+                          )}
+                        </div>
+
+                        {/* 第二条评价（若有） */}
+                        {items[1] && (
+                          <div key={items[1].id} className="border rounded-lg p-3 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-yellow-500 text-sm">{starStr(items[0].rating)}</span>
-                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[0].usageCount}次</Badge>
+                                <span className="text-yellow-500 text-sm">{starStr(items[1].rating)}</span>
+                                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[1].usageCount}次</Badge>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground">{fmtDate(items[0].cookDate)}</span>
-                                <button onClick={() => setDeleteId(items[0].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
+                                <span className="text-xs text-muted-foreground">{fmtDate(items[1].cookDate)}</span>
+                                <button onClick={() => setDeleteId(items[1].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </div>
-                            {items[0].reviewText && <p className="text-sm">{items[0].reviewText}</p>}
-                            {items[0].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[0].suggestions}</p>}
-                            {!items[0].reviewText && !items[0].suggestions && (
-                              <p className="text-xs text-muted-foreground">无文字评价</p>
-                            )}
+                            {items[1].reviewText && <p className="text-sm line-clamp-2">{items[1].reviewText}</p>}
+                            {items[1].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[1].suggestions}</p>}
                           </div>
+                        )}
 
-                          {/* 第二条评价（若有） */}
-                          {items[1] && (
-                            <div key={items[1].id} className="border rounded-lg p-3 space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-yellow-500 text-sm">{starStr(items[1].rating)}</span>
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">第{items[1].usageCount}次</Badge>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs text-muted-foreground">{fmtDate(items[1].cookDate)}</span>
-                                  <button onClick={() => setDeleteId(items[1].id)} className="text-muted-foreground hover:text-red-500 transition-colors">
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                              {items[1].reviewText && <p className="text-sm line-clamp-2">{items[1].reviewText}</p>}
-                              {items[1].suggestions && <p className="text-xs text-muted-foreground">💡 建议：{items[1].suggestions}</p>}
-                            </div>
-                          )}
-
-                          {/* 超过 2 条：查看更多评价按钮 */}
-                          {items.length > 2 && (
-                            <>
-                              {expandedRecipeIds.has(recipe.id) && (
-                                <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
-                                  {items.slice(2).map((fb) => (
-                                    <div key={fb.id} className="border rounded-lg p-2.5 space-y-1">
-                                      <div className="flex items-center justify-between gap-1">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="text-yellow-500 text-xs">{starStr(fb.rating)}</span>
-                                          <Badge variant="secondary" className="text-[9px] px-1 py-0">第{fb.usageCount}次</Badge>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                          <span className="text-[10px] text-muted-foreground">{fmtDate(fb.cookDate)}</span>
-                                          <button onClick={() => setDeleteId(fb.id)} className="text-muted-foreground hover:text-red-500 transition-colors flex-shrink-0">
-                                            <Trash2 className="h-3 w-3" />
-                                          </button>
-                                        </div>
+                        {/* 超过 2 条：查看更多评价按钮 */}
+                        {items.length > 2 && (
+                          <>
+                            {expandedRecipeIds.has(recipe.id) && (
+                              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                                {items.slice(2).map((fb) => (
+                                  <div key={fb.id} className="border rounded-lg p-2.5 space-y-1">
+                                    <div className="flex items-center justify-between gap-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-yellow-500 text-xs">{starStr(fb.rating)}</span>
+                                        <Badge variant="secondary" className="text-[9px] px-1 py-0">第{fb.usageCount}次</Badge>
                                       </div>
-                                      {fb.reviewText && <p className="text-xs line-clamp-2">{fb.reviewText}</p>}
-                                      {fb.suggestions && <p className="text-[10px] text-muted-foreground line-clamp-1">💡 {fb.suggestions}</p>}
+                                      <div className="flex items-center gap-1">
+                                        <span className="text-[10px] text-muted-foreground">{fmtDate(fb.cookDate)}</span>
+                                        <button onClick={() => setDeleteId(fb.id)} className="text-muted-foreground hover:text-red-500 transition-colors flex-shrink-0">
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                      </div>
                                     </div>
-                                  ))}
-                                </div>
-                              )}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="w-full text-xs h-7"
-                                onClick={() => toggleExpanded(recipe.id)}
-                              >
-                                {expandedRecipeIds.has(recipe.id) ? "收起评价" : `查看更多评价（${items.length - 2} 条）`}
-                              </Button>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </CardContent>
-                  </Card>
+                                    {fb.reviewText && <p className="text-xs line-clamp-2">{fb.reviewText}</p>}
+                                    {fb.suggestions && <p className="text-[10px] text-muted-foreground line-clamp-1">💡 {fb.suggestions}</p>}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full text-xs h-7"
+                              onClick={() => toggleExpanded(recipe.id)}
+                            >
+                              {expandedRecipeIds.has(recipe.id) ? "收起评价" : `查看更多评价（${items.length - 2} 条）`}
+                            </Button>
+                          </>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )
                 ))}
               </div>
             </div>
