@@ -47,10 +47,8 @@ migrations are shared with the Node.js deployment.
    Cloudflare dashboard. Disable Hyperdrive query caching so that reads after an
    edit reflect the committed changes. Keep the connection credentials in
    Hyperdrive.
-2. Install dependencies with `npm ci`. In Cloudflare R2, create the
-   `kitchen-manager-response-store-cache-bodies` bucket if it does not exist.
-   vinext uses it with a Durable Object for cache invalidation. Set
-   `HYPERDRIVE_ID` to the ID from the Hyperdrive dashboard and deploy:
+2. Install dependencies with `npm ci`. Set `HYPERDRIVE_ID` to the ID from the
+   Hyperdrive dashboard and deploy the `kitchen-manager-test` Worker:
 
    ```sh
    npx cf auth login
