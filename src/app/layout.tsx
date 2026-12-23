@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Sidebar, MobileNav } from "@/components/layout/Sidebar";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   description: "管理你的厨房用品、调料、食材和菜谱",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="zh-CN"

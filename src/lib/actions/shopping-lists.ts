@@ -1,9 +1,10 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export async function getShoppingLists() {
+  const db = getDb();
   return db.shoppingList.findMany({
     orderBy: { createdAt: "desc" },
     include: { items: true },
@@ -15,6 +16,7 @@ export async function createShoppingList(data: {
   sourcePlanIds: string;
   items: { ingredientId?: string; seasoningId?: string; name: string; quantity: number; unit: string; notes?: string }[];
 }) {
+  const db = getDb();
   const list = await db.shoppingList.create({
     data: {
       name: data.name,
@@ -27,11 +29,13 @@ export async function createShoppingList(data: {
 }
 
 export async function deleteShoppingList(id: string) {
+  const db = getDb();
   await db.shoppingList.delete({ where: { id } });
   revalidatePath("/shopping-list");
 }
 
 export async function toggleShoppingItem(id: string, purchased: boolean) {
+  const db = getDb();
   await db.shoppingItem.update({ where: { id }, data: { purchased: !purchased } });
   revalidatePath("/shopping-list");
 }
@@ -39,6 +43,7 @@ export async function toggleShoppingItem(id: string, purchased: boolean) {
 // Get aggregated shopping list from menu plans
 // 只汇总食材（忽略调料），并记录每个食材来自哪些菜谱
 export async function getAggregatedShoppingItems(planIds: string[]) {
+  const db = getDb();
   const plans = await db.menuPlan.findMany({
     where: { id: { in: planIds } },
   });

@@ -1,15 +1,38 @@
-import { PrismaClient } from '@prisma/client'
-import { PrismaPg } from '@prisma/adapter-pg'
+import { AsyncLocalStorage } from "node:async_hooks";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-// PostgreSQL 统一接入（本地与部署共用，仅连接串不同）
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined
+const requestDb = new AsyncLocalStorage<{
+  connectionString: string;
+  client?: PrismaClient;
+}>();
+
+const globalForPrisma = globalThis as typeof globalThis & {
+  prisma?: PrismaClient;
+};
+
+let nodeClient = globalForPrisma.prisma;
+
+function createClient(connectionString: string) {
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
-const url = process.env["DATABASE_URL"] || "postgresql://cqx@localhost:5432/kitchen_manager"
+export function withHyperdrive<T>(connectionString: string, run: () => T): T {
+  return requestDb.run({ connectionString }, run);
+}
 
-export const db = globalForPrisma.prisma ?? new PrismaClient({ adapter: new PrismaPg({ connectionString: url } as any) } as any)
+export function getDb() {
+  const request = requestDb.getStore();
+  if (request) {
+    // Workers sockets belong to the current request. Hyperdrive pools upstream connections.
+    return (request.client ??= createClient(request.connectionString));
+  }
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = db
+  nodeClient ??= createClient(
+    process.env.DATABASE_URL || "postgresql://cqx@localhost:5432/kitchen_manager",
+  );
+  if (process.env.NODE_ENV !== "production") {
+    globalForPrisma.prisma = nodeClient;
+  }
+  return nodeClient;
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export type KitchenwareData = {
@@ -15,22 +15,26 @@ export type KitchenwareData = {
 };
 
 export async function getKitchenware() {
+  const db = getDb();
   return db.kitchenware.findMany({
     orderBy: { createdAt: "desc" },
   });
 }
 
 export async function createKitchenware(data: KitchenwareData) {
+  const db = getDb();
   await db.kitchenware.create({ data });
   revalidatePath("/kitchenware");
 }
 
 export async function updateKitchenware(id: string, data: KitchenwareData) {
+  const db = getDb();
   await db.kitchenware.update({ where: { id }, data });
   revalidatePath("/kitchenware");
 }
 
 export async function deleteKitchenware(id: string) {
+  const db = getDb();
   await db.kitchenware.delete({ where: { id } });
   revalidatePath("/kitchenware");
 }
@@ -50,6 +54,7 @@ type ParsedKitchenware = {
  * If an item with the same name exists, it will be updated instead of duplicated.
  */
 export async function batchImportKitchenware(items: ParsedKitchenware[]) {
+  const db = getDb();
   let imported = 0;
   let skipped = 0;
 

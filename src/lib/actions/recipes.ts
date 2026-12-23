@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { normalizeRecipeTag } from "@/lib/constants";
 
@@ -38,6 +38,7 @@ export type RecipeSeasoningData = {
 };
 
 export async function getRecipes() {
+  const db = getDb();
   return db.recipe.findMany({
     orderBy: { createdAt: "desc" },
     include: {
@@ -49,6 +50,7 @@ export async function getRecipes() {
 }
 
 export async function getRecipe(id: string) {
+  const db = getDb();
   return db.recipe.findUnique({
     where: { id },
     include: {
@@ -98,6 +100,7 @@ export async function createRecipe(
   steps: RecipeStepData[],
   seasonings: RecipeSeasoningData[]
 ) {
+  const db = getDb();
   const recipe = await db.recipe.create({
     data: {
       ...data,
@@ -117,6 +120,7 @@ export async function updateRecipe(
   steps: RecipeStepData[],
   seasonings: RecipeSeasoningData[]
 ) {
+  const db = getDb();
   // Delete old relations and recreate atomically. If any step fails,
   // nothing is committed — the recipe's relations are never left empty.
   await db.$transaction([
@@ -140,11 +144,13 @@ export async function updateRecipe(
 }
 
 export async function deleteRecipe(id: string) {
+  const db = getDb();
   await db.recipe.delete({ where: { id } });
   revalidatePath("/recipes");
 }
 
 export async function toggleFavorite(id: string, current: boolean) {
+  const db = getDb();
   await db.recipe.update({ where: { id }, data: { isFavorite: !current } });
   revalidatePath("/recipes");
 }
@@ -168,6 +174,7 @@ type ParsedRecipeImport = {
  * Auto-matches ingredient/seasoning names to existing records, creates new ones if needed.
  */
 export async function directImportRecipe(data: ParsedRecipeImport) {
+  const db = getDb();
   // Match or create ingredients
   const ingredientIds: Record<string, string> = {};
   const ingredientNotes: Record<string, string> = {};

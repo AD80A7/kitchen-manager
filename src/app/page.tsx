@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CookingPot, FlaskRoundIcon as Flask, BookOpen, Star, Carrot, Plus, Upload, CalendarDays, ShoppingCart, MessageSquarePlus, ChefHat, ArrowRight } from "lucide-react";
@@ -8,6 +8,7 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  const db = getDb();
   const [kitchenwareCount, seasoningCount, ingredientCount, recipeCount, feedbackCount, planCount, shoppingListCount, categoryAgg, recipes] = await Promise.all([
     db.kitchenware.count(),
     db.seasoning.count(),

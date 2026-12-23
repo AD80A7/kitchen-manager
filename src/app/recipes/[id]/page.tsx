@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 export const dynamic = "force-dynamic";
 
 export default async function RecipeDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const db = getDb();
   const { id } = await params;
   const recipe = await db.recipe.findUnique({
     where: { id },

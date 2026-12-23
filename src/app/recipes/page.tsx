@@ -1,9 +1,10 @@
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { RecipeListClient } from "@/components/kitchen/RecipeListClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function RecipesPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  const db = getDb();
   const { category } = await searchParams;
 
   const recipes = await db.recipe.findMany({

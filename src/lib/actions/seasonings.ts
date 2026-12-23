@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export type SeasoningData = {
@@ -19,25 +19,30 @@ export type SeasoningData = {
 };
 
 export async function getSeasonings() {
+  const db = getDb();
   return db.seasoning.findMany({ orderBy: { createdAt: "desc" } });
 }
 
 export async function createSeasoning(data: SeasoningData) {
+  const db = getDb();
   await db.seasoning.create({ data });
   revalidatePath("/seasonings");
 }
 
 export async function updateSeasoning(id: string, data: SeasoningData) {
+  const db = getDb();
   await db.seasoning.update({ where: { id }, data });
   revalidatePath("/seasonings");
 }
 
 export async function deleteSeasoning(id: string) {
+  const db = getDb();
   await db.seasoning.delete({ where: { id } });
   revalidatePath("/seasonings");
 }
 
 export async function getAllSeasoningNames() {
+  const db = getDb();
   const items = await db.seasoning.findMany({ select: { name: true }, orderBy: { name: "asc" } });
   return items.map((i) => i.name);
 }
@@ -61,6 +66,7 @@ type ParsedSeasoning = {
  * If a seasoning with the same name exists, it will be updated instead of duplicated.
  */
 export async function batchImportSeasonings(items: ParsedSeasoning[]) {
+  const db = getDb();
   let imported = 0;
   let skipped = 0;
 

@@ -5,6 +5,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
+generator workerClient {
+  provider = "prisma-client"
+  runtime  = "workerd"
+  output   = "../src/generated/prisma"
+}
+
 datasource db {
   provider = "postgresql"
 }

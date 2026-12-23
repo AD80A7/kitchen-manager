@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export type IngredientData = {
@@ -16,25 +16,30 @@ export type IngredientData = {
 };
 
 export async function getIngredients() {
+  const db = getDb();
   return db.ingredient.findMany({ orderBy: { createdAt: "desc" } });
 }
 
 export async function createIngredient(data: IngredientData) {
+  const db = getDb();
   await db.ingredient.create({ data });
   revalidatePath("/ingredients");
 }
 
 export async function updateIngredient(id: string, data: IngredientData) {
+  const db = getDb();
   await db.ingredient.update({ where: { id }, data });
   revalidatePath("/ingredients");
 }
 
 export async function deleteIngredient(id: string) {
+  const db = getDb();
   await db.ingredient.delete({ where: { id } });
   revalidatePath("/ingredients");
 }
 
 export async function getAllIngredientNames() {
+  const db = getDb();
   const items = await db.ingredient.findMany({ select: { name: true }, orderBy: { name: "asc" } });
   return items.map((i) => i.name);
 }
@@ -56,6 +61,7 @@ type ParsedIngredient = {
  * If an ingredient with the same name exists, it will be updated instead of duplicated.
  */
 export async function batchImportIngredients(items: ParsedIngredient[]) {
+  const db = getDb();
   let imported = 0;
   let skipped = 0;
 

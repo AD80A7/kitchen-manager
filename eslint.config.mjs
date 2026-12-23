@@ -11,6 +11,10 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    ".cloudflare/**",
+    ".vinext/**",
+    "dist/**",
+    "src/generated/prisma/**",
     "next-env.d.ts",
   ]),
 ]);
