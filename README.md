@@ -79,4 +79,4 @@ npm run dev:vinext
 You can also run `npm run build:vinext` followed by `npm run start:vinext` in
 the same environment to test the production build locally. Keep
 `HYPERDRIVE_LOCAL_URL` out of production build settings. The existing
-`npm run dev` and `npm run build` scripts continue to use the Node.js setup.
+`npm run dev` and `npm run build` scripts continue to use the Node.js setup. 
