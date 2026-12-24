@@ -10,7 +10,11 @@ export default defineConfig({
     workersDev: true,
     previewUrls: false,
     entrypoint: "./src/worker.ts",
-    compatibilityDate: "2026-12-23",
+    compatibilityDate: "2026-12-24",
+    observability: {
+      enabled: true,
+      logs: { enabled: true },
+    },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
